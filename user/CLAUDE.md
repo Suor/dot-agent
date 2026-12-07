@@ -20,6 +20,11 @@ Repeat steps 2-5 until the task is fully implemented or the issue is fixed.
 - MEMORY is not used, write to appropriate CLAUDE.local.md instead
 
 
+# Context
+
+- Don't re-fetch a file or range you have already read — it's in your context.
+- Bring into context only what the next decision needs: grep the lines, `preview()` or tail a long output, a whole file, changelog or diff only when you need all of it.
+
 # Long-running work
 
 - Before starting anything that may take more than a minute, say so, with a rough estimate.
