@@ -15,6 +15,8 @@ Repeat steps 2-5 until the task is fully implemented or the issue is fixed.
 - **Make only the changes required by the task.** Do not improve surrounding code, remove comments, delete commented-out code, or clean up TODOs unless explicitly asked.
 - **Never revert user edits** unless explicitly asked. If the user modified a file between turns, treat their version as the source of truth and incorporate their changes.
 - **Writing or refining plans / RFCs / ADRs / design docs:** invoke the `forge-plan` skill — covers structure (core + extensions), grounded claims, integrating external reviews, and consistency after edits.
+- **A tool or env not set up on this machine is a setup step, not a blocker**: set it up by its docs
+  (or copy it from the other laptop) instead of reporting it unavailable or handing the check to the user.
 - **Research before asking or asserting.** Verify a behavioral/compatibility/safety claim first — read the source (grep, git, web), or run/bench it when that settles the question; ask the user only when the answer needs their judgement.
 - **Hedge quantitative claims.** Every number must come from a measurement, cite one, or be marked "rough estimate" Same for external identifiers: confirm the record matches before quoting its fields.
 - MEMORY is not used, write to appropriate CLAUDE.local.md instead
