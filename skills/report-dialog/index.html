@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Отчёты</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #eceeea; --panel: #f8f9f6; --ink: #1d2430; --muted: #5d6673; --rule: #cfd4cc;
+  --gold: #9a6b16; --taken: #7a4fc4; --ok: #2f7a4a; --unread: #2a78d6;
+  --display: "IM Fell English SC", "Palatino Linotype", Georgia, serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14181d; --panel: #1c2128; --ink: #e4e7ea; --muted: #9aa3ad; --rule: #2e353e;
+  --gold: #d9a74a; --taken: #b394ee; --ok: #6cc28c; --unread: #3987e5;
+} }
+:root[data-theme="dark"] {
+  --bg: #14181d; --panel: #1c2128; --ink: #e4e7ea; --muted: #9aa3ad; --rule: #2e353e;
+  --gold: #d9a74a; --taken: #b394ee; --ok: #6cc28c; --unread: #3987e5;
+}
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--body); }
+.wrap { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; display: grid; gap: 18px; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+h1 { font: 400 2rem/1.1 var(--display); margin: 0; letter-spacing: .01em; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.seg button { font: 500 .8rem var(--body); border: 0; background: transparent; color: var(--muted); padding: 3px 10px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+li { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 12px 14px; display: grid; gap: 4px; min-width: 0; }
+li a { color: var(--gold); font: 600 1.05rem var(--body); text-decoration: none; overflow-wrap: anywhere; }
+li a:hover { text-decoration: underline; }
+.path { font: .8rem var(--mono); color: var(--muted); }
+.counts { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.counts b { font-weight: 600; color: var(--ink); }
+.counts .zero { opacity: .5; }
+.new { color: var(--gold); } .sent { color: var(--muted); } .taken { color: var(--taken); } .unread { color: var(--unread); } .read { color: var(--ok); }
+.empty { color: var(--muted); }
+.owner { font-size: .85rem; color: var(--muted); } .owner b { font-weight: 600; color: var(--ok); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1 data-en="Reports">Отчёты</h1><div class="seg" id="lang"><button data-lang="ru">RU</button><button data-lang="en">EN</button></div></header>
+  <ul id="sites"></ul>
+</div>
+<script>
+let lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ru', sites = [];
+const tr = (ru, en) => lang === 'en' ? en : ru;
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const STATES = [['new', '✎', 'не отправлено', 'unsent'], ['sent', '↗', 'отправлено', 'sent'], ['taken', '⏳', 'в работе', 'in progress'],
+  ['unread', '↩', 'с ответом', 'answered'], ['read', '✓', 'прочитано', 'read']];
+function ago(ts) {
+  const rtf = new Intl.RelativeTimeFormat(lang, {numeric: 'auto'}), s = (Date.now() - ts) / 1000;
+  const units = [['second', 1], ['minute', 60], ['hour', 3600], ['day', 86400], ['week', 604800], ['month', 2629800], ['year', 31557600]];
+  const [unit, size] = units.findLast(([, size]) => Math.abs(s) >= size) || units[0];
+  return rtf.format(-Math.round(s / size), unit);
+}
+function owner(o) {
+  const name = o && esc(o.name || o.session_id.slice(0, 8));
+  return `<div class="owner">${o && o.alive ? `${tr('сессия', 'session')} <b>${name}</b>`
+    : (o ? `${tr('сессия', 'session')} ${name} ${tr('закрыта', 'ended')}` : tr('нет сессии', 'no session')) + tr(' — сообщения копятся', ' — messages queued')}</div>`;
+}
+function render() {
+  document.documentElement.lang = lang;
+  document.title = tr('Отчёты', 'Reports');
+  for (const n of document.querySelectorAll('[data-en]')) { n.dataset.ru ??= n.textContent; n.textContent = tr(n.dataset.ru, n.dataset.en); }
+  for (const b of document.querySelectorAll('#lang button')) b.setAttribute('aria-pressed', b.dataset.lang === lang);
+  document.getElementById('sites').innerHTML = sites.length ? sites.map(s =>
+    `<li><a href="${esc(s.path)}${lang === 'en' ? '?lang=en' : ''}">${esc(tr(s.title, s.titleEn || s.title))}</a><span class="path">${esc(s.path)}</span>` +
+    `<div class="counts">${STATES.map(([k, icon, ru, en]) => `<span class="${s.counts[k] ? '' : 'zero'}"><span class="${k}">${icon}</span> ${tr(ru, en)}: <b>${s.counts[k]}</b></span>`).join('')}` +
+    `<span>${s.last ? `<time title="${new Date(s.last).toLocaleString(lang)}">${ago(s.last)}</time>` : tr('диалогов нет', 'no dialogs')}</span></div>${owner(s.owner)}</li>`).join('')
+    : `<li class="empty">${tr('Отчётов нет', 'No reports')}</li>`;
+}
+for (const b of document.querySelectorAll('#lang button'))
+  b.onclick = () => { lang = b.dataset.lang; const u = new URL(location); u.searchParams.set('lang', lang); history.replaceState(null, '', u); render(); };
+async function load() {
+  try { sites = await (await fetch('/api/sites', {cache: 'no-store'})).json(); } catch (e) {}
+  render();
+}
+load();
+setInterval(load, 10000);
+</script>
+</body>
+</html>

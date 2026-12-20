@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Отчёт с диалогами</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one narrow reading column; a stat strip, then sections that each open with their verdict and keep detail in tables. */
+:root {
+  --bg: #eceeea; --panel: #f8f9f6; --ink: #1d2430; --muted: #5d6673; --rule: #cfd4cc;
+  --gold: #9a6b16; --gold-soft: #f1e3c3; --taken: #7a4fc4;
+  --ok: #2f7a4a; --ok-soft: #d8ecdf; --bad: #a8322b; --bad-soft: #f4d9d6; --warn: #a86a0e; --warn-soft: #f6e7cc; --na: #8a919b; --na-soft: #e3e6e9;
+  --a-mocks: #2a78d6; --a-code: #eb6834; --a-engine: #1baf7a; --a-jsdom: #8a5cd6; --a-ui: #eda100;
+  --display: "IM Fell English SC", "Palatino Linotype", Georgia, serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14181d; --panel: #1c2128; --ink: #e4e7ea; --muted: #9aa3ad; --rule: #2e353e;
+  --gold: #d9a74a; --gold-soft: #3a2f1a; --taken: #b394ee;
+  --ok: #6cc28c; --ok-soft: #1f3528; --bad: #e57a70; --bad-soft: #3d2220; --warn: #e3a64a; --warn-soft: #3b2e19; --na: #7f8892; --na-soft: #262c33;
+  --a-mocks: #3987e5; --a-code: #d95926; --a-engine: #199e70; --a-jsdom: #9d74e0; --a-ui: #c98500;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #14181d; --panel: #1c2128; --ink: #e4e7ea; --muted: #9aa3ad; --rule: #2e353e;
+  --gold: #d9a74a; --gold-soft: #3a2f1a; --taken: #b394ee;
+  --ok: #6cc28c; --ok-soft: #1f3528; --bad: #e57a70; --bad-soft: #3d2220; --warn: #e3a64a; --warn-soft: #3b2e19; --na: #7f8892; --na-soft: #262c33;
+  --a-mocks: #3987e5; --a-code: #d95926; --a-engine: #199e70; --a-jsdom: #9d74e0; --a-ui: #c98500;
+  color-scheme: dark }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; display: grid; gap: 44px; }
+h1, h2 { font-family: var(--display); font-weight: 400; text-wrap: balance; margin: 0; letter-spacing: .01em; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.05; }
+h2 { font-size: 1.6rem; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+h2 small { font: 500 .75rem var(--body); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+h3 { font-size: 1rem; margin: 0; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+section { display: grid; gap: 16px; }
+.eyebrow { font: 500 .75rem var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.lede { color: var(--muted); font-size: 1.05rem; }
+code, .mono { font-family: var(--mono); font-size: .85em; }
+a { color: var(--gold); }
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); border-block: 1px solid var(--rule); }
+.stat { padding: 14px 12px; display: grid; gap: 2px; }
+.stat + .stat { border-left: 1px solid var(--rule); }
+.stat b { font: 600 1.9rem/1 var(--body); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: .82rem; }
+.stat.hot b { color: var(--bad); }
+.tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.tool { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; display: grid; gap: 6px; min-width: 0; }
+.tool p { color: var(--muted); font-size: .9rem; }
+.tool .mono { color: var(--ink); overflow-wrap: anywhere; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip { display: inline-block; font: 600 .7rem/1 var(--body); letter-spacing: .04em; padding: 4px 7px; border-radius: 3px; white-space: nowrap; }
+.sev-h { background: var(--bad); color: var(--panel); }
+.sev-m { background: var(--warn-soft); color: var(--warn); }
+.sev-l { background: var(--na-soft); color: var(--muted); }
+.tag { background: var(--gold-soft); color: var(--gold); }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; }
+.c-yes { background: var(--ok); } .c-part { background: var(--warn); } .c-no { background: transparent; border: 1.5px solid var(--na); } .c-na { background: var(--na-soft); } .c-avail { background: transparent; border: 2px dashed var(--ok); }
+.matrix td:not(:first-child), .matrix th:not(:first-child) { text-align: center; }
+.matrix th { letter-spacing: .02em; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: .82rem; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.modgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.mod { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.mod header { display: grid; gap: 6px; }
+@media (min-width: 821px) { .modgrid > .mod.wide { grid-row: var(--row); grid-column: var(--col) / span 2; } }
+.mod[data-drop="before"] { box-shadow: -3px 0 0 var(--gold); } .mod[data-drop="after"] { box-shadow: 3px 0 0 var(--gold); }
+@media (max-width: 820px) { .mod[data-drop="before"] { box-shadow: 0 -3px 0 var(--gold); } .mod[data-drop="after"] { box-shadow: 0 3px 0 var(--gold); } }
+.bugs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bugs li { display: grid; grid-template-columns: 2.6rem 1fr; gap: 8px; font-size: .88rem; }
+.bugs li b { font: 500 .78rem var(--mono); color: var(--gold); padding-top: 2px; }
+.bugs .why { color: var(--muted); font-size: .8rem; }
+.callout { border-left: 3px solid var(--gold); padding: 10px 14px; background: var(--panel); border-radius: 0 6px 6px 0; display: grid; gap: 6px; }
+.verdicts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.verdict { border-top: 3px solid var(--gold); padding-top: 10px; display: grid; gap: 4px;  align-content: start; }
+.verdict h3 { font-family: var(--display); font-weight: 400; font-size: 1.2rem; }
+.verdict .r { font: .78rem var(--mono); color: var(--muted); }
+.verdict .t { font: 600 .8rem var(--mono); color: var(--gold); }
+.verdict p { font-size: .88rem; color: var(--muted); }
+ol.plain { margin: 0; padding-left: 1.3rem; display: grid; gap: 6px; max-width: 75ch; }
+pre { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font: .82rem/1.6 var(--mono); margin: 0; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.seg button { font: 500 .8rem var(--body); letter-spacing: normal; text-transform: none; border: 0; background: transparent; color: var(--muted); padding: 3px 10px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+.seg.lang { float: right; margin: 0 0 4px 16px; }
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: " ▸"; color: var(--gold); }
+details[open] > summary::after { content: " ▾"; }
+.bugs summary { display: grid; grid-template-columns: 2.6rem 1fr auto; gap: 8px; }
+.more { margin-top: 6px; padding: 8px 10px; background: var(--bg); border-left: 2px solid var(--gold-soft); display: grid; gap: 8px; font-size: .82rem; color: var(--ink); }
+.more p { max-width: none; }
+.bugs li > details { grid-column: 1 / -1; }
+.more p b { font: 600 1em var(--body); color: inherit; padding: 0; }
+.more code, .more a { overflow-wrap: anywhere; }
+.entry { display: grid; gap: 3px; }
+.entry + .entry { border-top: 1px dashed var(--rule); padding-top: 8px; }
+.eid { font: 500 .78rem var(--mono); color: var(--gold); }
+.cov { display: grid; gap: 22px; }
+.cov h3 { font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.cov-block { display: grid; gap: 10px; }
+.cov-row { display: grid; gap: 4px; min-width: 0; }
+.cov-row .lbl { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: .88rem; }
+.cov-row .lbl span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.cov-bar { display: flex; height: 14px; border-radius: 3px; overflow: hidden; background: var(--na-soft); }
+.cov-bar i, .cov-cells i, .cov-key i { display: block; box-sizing: border-box; }
+.cov-bar i + i { border-left: 2px solid var(--bg); }
+.cov-cells { display: flex; height: 18px; }
+.cov-cells i { flex: none; border-right: 2px solid var(--bg); border-radius: 2px; }
+.cov .s-mocks { background: var(--a-mocks); } .cov .s-code { background: var(--a-code); } .cov .s-engine { background: var(--a-engine); } .cov .s-jsdom { background: var(--a-jsdom); } .cov .s-ui { background: var(--a-ui); }
+.cov .h-mocks { --c: var(--a-mocks); } .cov .h-code { --c: var(--a-code); } .cov .h-engine { --c: var(--a-engine); } .cov .h-jsdom { --c: var(--a-jsdom); } .cov .h-ui { --c: var(--a-ui); }
+.cov [class^="h-"] { background: repeating-linear-gradient(45deg, var(--c) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1.5px var(--c); }
+.cov .h-none { background: var(--na-soft); }
+.cov-key { display: flex; gap: 6px 16px; flex-wrap: wrap; color: var(--muted); font-size: .82rem; }
+.cov-key span { display: inline-flex; gap: 6px; align-items: center; }
+.cov-key i { width: 14px; height: 12px; border-radius: 2px; }
+@media (max-width: 820px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .stat + .stat { border-left: 0; }
+  .stat:nth-child(even) { border-left: 1px solid var(--rule); }
+  .stat:nth-child(n+3) { border-top: 1px solid var(--rule); }
+  .tools, .modgrid, .verdicts { grid-template-columns: 1fr; }
+}
+
+.note { display: grid; gap: 4px; margin-top: 8px; }
+.note textarea { font: .85rem/1.45 var(--body); color: var(--ink); background: var(--bg); border: 1px dashed var(--rule); border-radius: 4px; padding: 6px 8px; field-sizing: content; min-height: calc(2.9em + 14px); resize: none; overflow: hidden; width: 100%; box-sizing: border-box; }
+.note textarea:focus { outline: 2px solid var(--gold); border-style: solid; }
+.note.has textarea { border: 1px solid var(--gold); background: var(--gold-soft); }
+.note small { color: var(--muted); font-size: .75rem; }
+.note small:empty { display: none; }
+details[data-note] > summary::after { font-weight: 600; }
+details[data-note="new"] > summary::after { content: " ✎"; color: var(--gold); }
+details[data-note="sent"] > summary::after { content: " ↗"; color: var(--muted); }
+details[data-note="taken"] > summary::after { content: " ⏳"; color: var(--taken); }
+details[data-note="unread"] > summary::after { content: " ↩"; color: var(--a-mocks); }
+details[data-note="read"] > summary::after { content: " ✓"; color: var(--ok); }
+.ns-new { color: var(--gold); } .ns-sent { color: var(--muted); } .ns-taken { color: var(--taken); } .ns-unread { color: var(--a-mocks); } .ns-read { color: var(--ok); }
+#notes-legend { display: inline-flex; flex-wrap: wrap; gap: 0 10px; padding: 3px 10px; border-left: 1px solid var(--rule); font: 500 .8rem var(--body); letter-spacing: normal; text-transform: none; color: var(--muted); }
+#notes-legend b { font-weight: 600; }
+#notes-bar { flex-wrap: wrap; max-width: 100%; }
+.thread { display: grid; gap: 6px; }
+.thread:empty { display: none; }
+.msg { display: grid; gap: 2px; padding: 5px 8px; border-radius: 6px; max-width: 88%; min-width: 0; }
+.msg-user { justify-self: end; background: var(--gold-soft); border: 1px solid var(--rule); border-bottom-right-radius: 2px; }
+.msg-claude { justify-self: start; background: var(--panel); border-left: 3px solid var(--rule); border-bottom-left-radius: 2px; }
+.msg-claude[data-state="unread"] { border-left-color: var(--a-mocks); }
+.msg-claude[data-state="read"] { border-left-color: var(--ok); }
+.msg-head { display: flex; gap: 0 4px; align-items: baseline; flex-wrap: wrap; color: var(--muted); font-size: .72rem; }
+.msg-head > span { white-space: nowrap; }
+.msg-head .mark { display: inline-block; width: 1.1em; }
+.msg-head .taken { margin-left: 4px; color: var(--taken); }
+.msg-head .sent { margin-left: 4px; }
+.note .unsynced, .nosession { color: var(--warn); }
+#notes-float { position: fixed; z-index: 10; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex; gap: 8px; }
+#notes-send, #notes-unread, #notes-reload {
+  font: 600 .8rem/1 var(--body); color: var(--panel); background: var(--gold); border: 0; border-radius: 999px; padding: 8px 14px;
+  box-shadow: 0 1px 6px rgb(0 0 0 / .25); cursor: pointer; }
+#notes-send:disabled { background: var(--na-soft); color: var(--muted); box-shadow: none; opacity: .75; cursor: default; }
+#notes-send.failed { background: var(--bad); color: var(--panel); }
+#notes-send[data-done] { background: var(--ok); color: var(--panel); opacity: 1; }
+#notes-unread { background: var(--a-mocks); } #notes-unread[hidden] { display: none; }
+.msg-head button { font: 600 .8rem/1 var(--body); color: var(--ink); background: none; border: 0; padding: 0 2px; margin-left: 2px; cursor: pointer; }
+/* reserved even when hidden, so marking read changes no size */
+.msg-claude:not([data-state="read"]) .msg-head button { visibility: hidden; }
+.msg-text { white-space: pre-line; font-size: .85rem; overflow-wrap: anywhere; }
+#notes-out { width: 100%; min-height: 8em; font: .8rem var(--mono); box-sizing: border-box; }
+.res th.grp { text-align: center; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.res th small, .res th code { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.res td:first-child { white-space: nowrap; }
+.foot { font-size: .82rem; color: var(--muted); }
+.toc { font-size: .9rem; line-height: 1.7; margin: 0 0 18px; }
+.toc a { white-space: nowrap; }
+.tocard { margin-top: 4px; font-size: .88rem; }
+.resview { margin: 14px 0 4px; justify-self: start; }
+[data-res] { min-width: 0; }
+</style>
+<style>
+.wrap { max-width: 1680px; }
+.bugs li { grid-template-columns: 4.4rem 1fr; }
+.bugs summary { grid-template-columns: 4.4rem 1fr auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- TEMPLATE: copy this file; replace the header texts and the items in <section>, keep the styles and scripts.
+     A bilingual report puts English in data-en (data-en-title for titles) and adds an en/ru #lang switch. -->
+<header style="display:grid;gap:12px">
+  <div class="eyebrow"><div class="seg lang" id="expand"><button data-open="1">раскрыть все</button><button data-open="">свернуть все</button></div><div class="seg lang" id="notes-bar"><button id="notes-copy"></button><span id="notes-legend"></span></div><span>Проект · дата</span></div>
+  <h1>Отчёт с диалогами</h1>
+  <p class="lede">О чём отчёт и откуда данные, одним-двумя предложениями.</p>
+</header>
+
+<!-- Items: a card (article.mod, its h3 names it for the ↑/↓ order) holds li[id=<stable item id>] > details >
+     summary > b (the id) + a div; the details' .more > .entry gets the note box appended.
+     Every .entry gets a note box keyed by its own .eid, else by its details' summary > b.
+     A card's .meta and .bar are filled from its items' st-* chips by the server's cards.html, which also defines the
+     st-* looks: a new status is a new chip text, a new look a new st-* rule there. -->
+<section id="suggestions">
+  <div class="modgrid">
+    <article class="mod">
+      <header><div class="head"><h3>Раздел</h3><span class="move"><button data-move="first" title="В начало">↑</button><button data-move="last" title="В конец">↓</button></span></div>
+        <div class="meta"></div>
+        <div class="bar"></div></header>
+      <ul class="bugs">
+        <li id="EX-S1"><details><summary><b>EX-S1</b><div><span class="chip st-open">открыто</span> Открытый пункт<div class="why">2026-11-17 · источников: 1</div></div></summary><div class="more"><div class="entry"><p><b>Открытый пункт.</b> Что просят, в 2–4 предложениях.</p><p><b>Отчёт.</b> <a href="https://example.com/1">Nexus 2026-11-17</a></p><p><b>Цитата.</b> <q>Слова пользователя.</q></p><p><b>Статус.</b> Почему открыт.</p></div></div></details></li>
+        <li id="EX-S2"><details><summary><b>EX-S2</b><div><span class="chip st-fixed st-unrel">сделано, не выпущено</span> Сделанный пункт<div class="why">2026-11-17 · источников: 1</div></div></summary><div class="more"><div class="entry"><p><b>Сделанный пункт.</b> Снимки — в поле shots пункта, пути относительно отчёта.</p><p><b>Отчёт.</b> <a href="https://example.com/2">Nexus 2026-11-17</a></p><p><b>Статус.</b> <i>не выпущено.</i> Исправлено в рабочем дереве.</p></div></div></details></li>
+      </ul>
+    </article>
+    <article class="mod">
+      <header><div class="head"><h3>Другой раздел</h3><span class="move"><button data-move="first" title="В начало">↑</button><button data-move="last" title="В конец">↓</button></span></div>
+        <div class="meta"></div>
+        <div class="bar"></div></header>
+      <ul class="bugs">
+        <li id="EX-S3"><details><summary><b>EX-S3</b><div><span class="chip st-watch">наблюдаем</span> Пункт под наблюдением<div class="why">2026-11-17 · источников: 1</div></div></summary><div class="more"><div class="entry"><p><b>Пункт под наблюдением.</b> Ждём больше отзывов.</p><p><b>Отчёт.</b> <a href="https://example.com/3">Nexus 2026-11-17</a></p></div></div></details></li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+</div>
+<script>
+const tr = (ru, en) => lang === 'en' ? en : ru;
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+// setLang and the in-place refresh call it
+function renderCoverage() {}
+</script>
+<script>
+// The ↑/↓ of a card moves it first/last; the order is kept on the server (per viewer in a file:// page),
+// mods it doesn't know stay first.
+{
+  const KEY = 'bbsugg-order', grid = document.querySelector('.modgrid');
+  const API = document.querySelector('meta[name="dialog-api"]')?.content;
+  const name = c => c.querySelector('h3').textContent.trim();
+  const place = () => [...grid.children].forEach((c, i) => {
+    c.style.setProperty('--row', Math.floor(i / 3) + 1);
+    c.style.setProperty('--col', Math.min(i % 3, 1) + 1);
+  });
+  const cards = Object.fromEntries([...grid.children].map(c => [name(c), c]));
+  const apply = order => { for (const n of order || []) if (cards[n]) grid.append(cards[n]); place(); };
+  if (API) fetch(API + '/state', {cache: 'no-store'}).then(r => r.json()).then(st => apply(st.prefs?.order)).catch(() => {});
+  else try { apply(JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
+  const save = () => {
+    place();
+    const order = [...grid.children].map(name);
+    if (API) fetch(API + '/sync', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({prefs: {order}})});
+    else try { localStorage.setItem(KEY, JSON.stringify(order)); } catch (e) {}
+  };
+  grid.addEventListener('click', e => {
+    const b = e.target.closest('.move button');
+    if (!b) return;
+    const c = b.closest('.mod');
+    b.dataset.move === 'first' ? grid.prepend(c) : grid.append(c);
+    save();
+  });
+  // A card is dragged by its header, so its items keep their clicks and selection; it lands before or after
+  // the card under the pointer by that card's midpoint, across in a multi-column grid, down in one column.
+  let dragged = null, target = null, after = false;
+  const mark = (c, a) => {
+    if (target && (target !== c || after !== a)) delete target.dataset.drop;
+    target = c; after = a;
+    if (c) c.dataset.drop = a ? 'after' : 'before';
+  };
+  grid.addEventListener('mousedown', e => {
+    const c = e.target.closest('.modgrid > .mod');
+    if (c) c.draggable = !!e.target.closest('.mod > header') && !e.target.closest('button, a, input, textarea');
+  });
+  grid.addEventListener('dragstart', e => {
+    if (!e.target.matches?.('.modgrid > .mod')) return;
+    dragged = e.target;
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  grid.addEventListener('dragover', e => {
+    const c = dragged && e.target.closest('.modgrid > .mod');
+    if (!c) return;
+    e.preventDefault();
+    const r = c.getBoundingClientRect(), across = getComputedStyle(grid).gridTemplateColumns.split(' ').length > 1;
+    mark(c === dragged ? null : c, across ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2);
+  });
+  grid.addEventListener('drop', e => {
+    if (!dragged) return;
+    e.preventDefault();
+    if (target) { after ? target.after(dragged) : target.before(dragged); save(); }
+  });
+  grid.addEventListener('dragend', () => {
+    if (!dragged) return;
+    mark(null);
+    dragged.draggable = false;
+    dragged = null;
+  });
+}
+</script>
+<script>
+// Regenerated pages show up without a reload: the title, lede and stats, the callouts, card headers and every card's
+// items are updated in place — an item by its id, its open state and note box kept; a row without an id is replaced
+// when its markup changes. Only new page code or a new set of cards reloads: at once in a background tab, else by a
+// button, as a reload under the reader's eyes jumps.
+{
+  let lastDoc = null;
+  // A reload keeps what the reader had open and where they were: the first item in view at its offset.
+  const VIEW = 'bbreport-view';
+  const saveView = () => {
+    const lis = [...document.querySelectorAll('.bugs li[id]')];
+    const anchor = lis.find(li => li.getBoundingClientRect().bottom > 0);
+    try {
+      sessionStorage.setItem(VIEW, JSON.stringify({open: lis.filter(li => li.querySelector('details')?.open).map(li => li.id),
+                                                   anchor: anchor?.id, top: anchor?.getBoundingClientRect().top}));
+    } catch (e) {}
+  };
+  addEventListener('pagehide', saveView);
+  {
+    let v = null;
+    try { v = JSON.parse(sessionStorage.getItem(VIEW)); sessionStorage.removeItem(VIEW); } catch (e) {}
+    if (v) {
+      for (const li of document.querySelectorAll('.bugs li[id]')) { const d = li.querySelector('details'); if (d) d.open = v.open.includes(li.id); }
+      // again once the card order from the server has moved things
+      const at = () => { const a = v.anchor && document.getElementById(v.anchor); if (a) scrollBy(0, a.getBoundingClientRect().top - v.top); };
+      at(); setTimeout(at, 600);
+    }
+  }
+  const reload = () => {
+    if (document.hidden) { saveView(); return location.reload(); }
+    if (document.getElementById('notes-reload')) return;
+    const b = document.createElement('button');
+    b.id = 'notes-reload'; b.type = 'button';
+    b.textContent = lang === 'en' ? 'Page changed: reload' : 'Страница изменилась — обновить';
+    b.addEventListener('click', () => { saveView(); location.reload(); });
+    (document.getElementById('notes-float') || document.body).prepend(b);
+    document.addEventListener('visibilitychange', () => document.hidden && (saveView(), location.reload()), {once: true});
+  };
+  // The served markup of an element as the page shows it in Russian, its note box and the sorter's data-ord aside.
+  const served = el => {
+    const c = el.cloneNode(true);
+    c.querySelector(':scope > .note')?.remove();
+    delete c.dataset.ord;
+    for (const x of [c, ...c.querySelectorAll('[data-en]')]) if (x.dataset.ru !== undefined) {
+      x.innerHTML = x.dataset.ru;
+      delete x.dataset.ru;
+    }
+    return c.outerHTML;
+  };
+  // A served node made the page's own: bilingual parts in the current language.
+  const adopt = from => {
+    const n = document.importNode(from, true);
+    if (n.nodeType === 1) for (const x of [n, ...n.querySelectorAll('[data-en]')]) if (x.dataset.en !== undefined) {
+      x.dataset.ru = x.innerHTML;
+      if (lang === 'en') x.innerHTML = x.dataset.en;
+    }
+    return n;
+  };
+  // An element whose served markup changed since the last poll is rebuilt, its note box kept. Compared with the last
+  // served version, not the page: scripts decorate the page.
+  const sync = (from, to, before) => {
+    if (!from || !to || before && served(from) === served(before)) return;
+    const box = to.querySelector(':scope > .note');
+    for (const c of [...to.childNodes]) if (c !== box) c.remove();
+    for (const n of from.childNodes) to.insertBefore(adopt(n), box);
+  };
+  // Callouts between the header and the cards carry no state: replaced as a whole when any changed.
+  const callouts = d => [...d.querySelectorAll('.wrap > .callout')];
+  const syncCallouts = doc => {
+    const html = d => callouts(d).map(c => c.outerHTML).join('');
+    if (html(doc) === html(lastDoc)) return;
+    const before = document.querySelector('.wrap > section') || null;
+    callouts(document).forEach(c => c.remove());
+    for (const c of callouts(doc)) before ? before.before(adopt(c)) : document.querySelector('.wrap').append(adopt(c));
+  };
+  // A card's list made the served one's: items kept by id and synced, rows without an id kept while their markup is
+  // the same, the rest inserted or dropped. Its order is the card sorter's: the served index is each item's data-ord.
+  const rowSrc = new WeakMap();
+  const syncList = (from, to, before) => {
+    const byId = new Map([...to.children].filter(li => li.id).map(li => [li.id, li]));
+    const rows = [...to.children].filter(li => !li.id);
+    for (const r of rows) if (!rowSrc.has(r)) rowSrc.set(r, served(r));
+    const keep = new Set(), added = [];
+    [...from.children].forEach((li, i) => {
+      let node = li.id ? byId.get(li.id) : rows.find(r => !keep.has(r) && rowSrc.get(r) === li.outerHTML);
+      if (node && li.id) {
+        const was = before && [...before.children].find(x => x.id === li.id);
+        for (const sel of ['summary', '.entry']) sync(li.querySelector(sel), node.querySelector(sel), was?.querySelector(sel));
+      }
+      if (!node) {
+        node = adopt(li);
+        if (!li.id) rowSrc.set(node, li.outerHTML);
+        added.push(node);
+      }
+      node.dataset.ord = i;
+      keep.add(node);
+    });
+    for (const li of [...to.children]) if (!keep.has(li)) li.remove();
+    if (!added.length) return false;
+    to.append(...added);
+    addNotes(to);
+    return true;
+  };
+  const cards = d => Object.fromEntries([...d.querySelectorAll('.modgrid > .mod')].map(c => [c.querySelector('h3').textContent, c]));
+  const poll = async () => {
+    try {
+      const doc = new DOMParser().parseFromString(await (await fetch(location.pathname, {cache: 'no-store'})).text(), 'text/html');
+      const code = d => [...d.querySelectorAll('script:not([type])')].map(s => s.textContent).join('');
+      const names = d => Object.keys(cards(d)).sort().join('\n');
+      if (code(doc) !== code(document) || names(doc) !== names(document)) return reload();
+      if (lastDoc) {
+        const now = cards(document), then = cards(lastDoc);
+        let added = false;
+        for (const [name, c] of Object.entries(cards(doc))) {
+          // the header's parts but those its scripts own: buttons in .head, counts in .meta and .bar
+          const parts = card => [...card.querySelector('header').children].filter(x => !x.matches('.head, .meta, .bar'));
+          parts(c).forEach((x, i) => sync(x, parts(now[name])[i], parts(then[name])[i]));
+          const ul = card => card.querySelector('ul.bugs');
+          if (ul(c) && ul(now[name])) added = syncList(ul(c), ul(now[name]), ul(then[name])) || added;
+        }
+        for (const sel of ['h1', '.lede', '.stats']) sync(doc.querySelector(sel), document.querySelector(sel), lastDoc.querySelector(sel));
+        syncCallouts(doc);
+        if (added) notesLang();
+      }
+      lastDoc = doc;
+    } catch (e) {}
+  };
+  if (location.protocol.startsWith('http')) { poll(); setInterval(poll, 10000); document.addEventListener('report-poll', poll); }
+}
+</script>
+<script>
+let lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ru';
+function setLang(next) {
+  lang = next;
+  document.documentElement.lang = lang;
+  document.title = lang === 'en' ? 'Mod suggestions' : 'Отчёт с диалогами';
+  for (const node of document.querySelectorAll('[data-en]')) {
+    node.dataset.ru ??= node.innerHTML;
+    node.innerHTML = lang === 'en' ? node.dataset.en : node.dataset.ru;
+  }
+  for (const node of document.querySelectorAll('[data-en-title]')) {
+    node.dataset.ruTitle ??= node.title;
+    node.title = lang === 'en' ? node.dataset.enTitle : node.dataset.ruTitle;
+  }
+  for (const button of document.querySelectorAll('#lang button'))
+    button.setAttribute('aria-pressed', button.dataset.lang === lang);
+  renderCoverage();
+}
+for (const button of document.querySelectorAll('#lang button')) {
+  button.onclick = () => {
+    setLang(button.dataset.lang);
+    const url = new URL(location);
+    url.searchParams.set('lang', lang);
+    history.replaceState(null, '', url);
+  };
+}
+for (const button of document.querySelectorAll('#expand button'))
+  button.onclick = () => { for (const d of document.querySelectorAll('details')) d.open = !!button.dataset.open; };
+// A double-click on a card's header or background widens it to two columns in its own row; remembered per viewer.
+{
+  const KEY = 'bbreport-wide', cards = [...document.querySelectorAll('.modgrid > .mod')];
+  const key = c => c.querySelector('h3').textContent.trim();
+  let wide = null;
+  try { wide = localStorage.getItem(KEY); } catch (e) {}
+  cards.forEach((c, i) => {
+    // a card in the last column widens leftwards, its left neighbour moves down
+    c.style.setProperty('--row', Math.floor(i / 3) + 1);
+    c.style.setProperty('--col', Math.min(i % 3, 1) + 1);
+  });
+  for (const c of cards) {
+    const head = c.querySelector(':scope > header');
+    head.title = 'Двойной щелчок — карточка вдвое шире';
+    head.dataset.enTitle = 'Double-click: the card gets twice as wide';
+    c.classList.toggle('wide', key(c) === wide);
+    c.addEventListener('dblclick', e => {
+      const t = e.target;
+      if (t.closest('input, textarea, a, button, summary') || !(t === c || t.matches('ul.bugs') || head.contains(t))) return;
+      getSelection()?.removeAllRanges();
+      const on = !c.classList.contains('wide');
+      for (const o of cards) o.classList.remove('wide');
+      c.classList.toggle('wide', on);
+      try { on ? localStorage.setItem(KEY, key(c)) : localStorage.removeItem(KEY); } catch (e) {}
+    });
+  }
+}
+// A click on an open bug's explanation folds it; the dialog, controls and selecting text don't.
+// Delayed, so that a double-click selecting a word cancels it.
+{
+  let fold = null;
+  document.addEventListener('click', e => {
+    const t = e.target, more = t.closest('details[open] > .more');
+    clearTimeout(fold);
+    if (e.detail > 1 || !more || t.closest('.note, input, textarea, select, a, button, summary')) return;
+    fold = setTimeout(() => { if (!String(getSelection())) more.parentElement.open = false; }, 300);
+  });
+  document.addEventListener('dblclick', () => clearTimeout(fold));
+}
+// An anchor inside closed <details> has no box to scroll to: open its ancestors and the item's own first.
+function reveal(hash, smooth) {
+  const el = hash.length > 1 && document.getElementById(decodeURIComponent(hash.slice(1)));
+  if (!el) return false;
+  for (let d = el.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+  const own = el.querySelector(':scope > details');
+  if (own) own.open = true;
+  el.scrollIntoView({behavior: smooth ? 'smooth' : 'auto', block: 'start'});
+  return true;
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || !reveal(a.getAttribute('href'), true)) return;
+  e.preventDefault();
+  history.pushState(null, '', a.getAttribute('href'));
+});
+addEventListener('hashchange', () => reveal(location.hash));
+addEventListener('load', () => reveal(location.hash));
+// The suites table: absolute or on the tests every env ran; remembered per viewer.
+{
+  const KEY = 'bbreport-res-view';
+  const show = view => {
+    for (const d of document.querySelectorAll('[data-res]')) d.hidden = d.dataset.res !== view;
+    for (const b of document.querySelectorAll('.resview button')) b.setAttribute('aria-pressed', b.dataset.view === view);
+  };
+  let view = 'abs';
+  try { view = localStorage.getItem(KEY) || view; } catch (e) {}
+  show(view);
+  for (const b of document.querySelectorAll('.resview button'))
+    b.onclick = () => { show(b.dataset.view); try { localStorage.setItem(KEY, b.dataset.view); } catch (e) {} };
+}
+setLang(lang);
+</script>
+<script type="application/json" id="note-taken">{}</script>
+<script type="application/json" id="note-replies">{}</script>
+<script>
+// Storage (Claude reads these):
+// localStorage 'bbreport-thread': {bugId: [{text, ts}]} — the user's messages; the last one is pending (editable) while newer than the last reply,
+//   minus a leading answered q (an answered message once stayed editable and got appended to).
+// #note-replies (in the page): {bugId: [{re, q, text, textEn, ts}]} — Claude's replies; re = ts of the user message answered, q = its text.
+// #note-taken (in the page): {bugId: [{ts, q}]} — user messages Claude took into work, fixed like answered ones until a reply with that re.
+// localStorage 'bbreport-read': {bugId: ts of the last reply read}.
+// localStorage 'bbreport-notes': {bugId: {text, ts}} — the old single notes, read only to migrate.
+// Served by report-dialog's server.py (meta dialog-api): the server's store is the truth for all of these, a message gets
+// sent: true once sent to Claude; localStorage, under keys prefixed with the API path, buffers edits until the server
+// confirms them; 'dirty': {msg: {bugId: 1}, read: {bugId: 1}} — what it has not confirmed yet.
+const API = document.querySelector('meta[name="dialog-api"]')?.content, NS = API ? API + ':' : '';
+// A card of another site (data-dialog-api, e.g. a summary over several reports) keeps its dialogs there; here their
+// ids are prefixed with that API.
+const SITES = API ? [API, ...new Set([...document.querySelectorAll('[data-dialog-api]')].map(e => e.dataset.dialogApi).filter(a => a !== API))] : [];
+const siteOf = id => { const m = /^(\/\S*\/api) (.*)$/s.exec(id); return m && SITES.includes(m[1]) ? [m[1], m[2]] : [API, id]; };
+const THREAD_KEY = NS + 'bbreport-thread', READ_KEY = NS + 'bbreport-read', DIRTY_KEY = NS + 'bbreport-dirty';
+const load = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } };
+const save = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} };
+let REPLIES, TAKEN;
+function setFixed(replies, taken) {
+  REPLIES = replies;
+  TAKEN = Object.fromEntries(Object.entries(taken).map(([id, ts]) => [id, ts.filter(t => !REPLIES[id]?.some(r => r.re === t.ts && !r.interim))]));
+}
+setFixed(JSON.parse(document.getElementById('note-replies').textContent), JSON.parse(document.getElementById('note-taken').textContent));
+let threads = load(THREAD_KEY), read = load(READ_KEY);
+const loadDirty = () => ({msg: {}, read: {}, ...load(DIRTY_KEY)});
+let dirty = loadDirty();
+if (!API) {
+  let moved = false;
+  for (const [id, n] of Object.entries(load('bbreport-notes')))
+    if (!threads[id] && n?.text?.trim()) { threads[id] = [{text: n.text, ts: n.ts}]; moved = true; }
+  if (moved) save(THREAD_KEY, threads);
+}
+const lastReplyTs = id => REPLIES[id]?.at(-1)?.ts ?? 0;
+const lastFixedTs = id => Math.max(lastReplyTs(id), TAKEN[id]?.at(-1)?.ts ?? 0);
+// A user message's own text, without an answered or taken q it starts with.
+function ownText(id, m) {
+  const q = [...(REPLIES[id] || []), ...(TAKEN[id] || [])].map(r => r.q).filter(q => q && m.text.startsWith(q)).sort((a, b) => b.length - a.length)[0];
+  return q ? m.text.slice(q.length).trim() : m.text;
+}
+// Everything up to the last reply or taken message is history; only a message newer than it is editable.
+function pendingOf(id, list) {
+  const last = list?.at(-1);
+  return last && !last.sent && last.ts > lastFixedTs(id) && ownText(id, last).trim() ? last : null;
+}
+// Answered messages come from the replies' q, so they show on devices without this localStorage.
+function messages(id) {
+  const list = threads[id] || [], p = pendingOf(id, list), user = new Map();
+  for (const m of list) if (m !== p && ownText(id, m).trim()) user.set(m.ts, {...m, text: ownText(id, m), who: 'user'});
+  for (const r of REPLIES[id] || []) if (r.q != null) user.set(r.re, {text: r.q, ts: r.re, who: 'user'});
+  for (const t of TAKEN[id] || []) user.set(t.ts, {text: t.q, ts: t.ts, who: 'user', taken: true, working: t.working});
+  const out = [...user.values(), ...(REPLIES[id] || []).map(r => ({...r, who: 'claude'}))].sort((a, b) => a.ts - b.ts);
+  if (p) out.push({...p, text: ownText(id, p), who: 'user', pending: true});
+  return out;
+}
+const STATES = {new: ['✎', 'без ответа', 'unanswered'], sent: ['↗', 'отправлено', 'sent'], taken: ['⏳', 'в работе', 'in progress'], unread: ['↩', 'с ответом', 'answered'], read: ['✓', 'прочитано', 'read']};
+function noteState(id) {
+  const last = messages(id).at(-1);
+  if (!last) return null;
+  if (last.who === 'user') return last.taken ? 'taken' : last.sent ? 'sent' : 'new';
+  return last.interim ? 'taken' : read[id] === last.ts ? 'read' : 'unread';
+}
+const img = (alt, u, api = API) => {
+  const i = document.createElement('img');
+  i.setAttribute('src', /^(\/|[a-z][\w+.-]*:)/i.test(u) || !api ? u : api.replace(/\/api$/, '/f/') + u);
+  i.alt = alt; i.style.cssText = 'display:block;max-width:100%;margin:6px 0';
+  return i.outerHTML;
+};
+// один проход: голый URL не должен задеть src или href уже собранных тегов
+const fmt = (t, api) => esc(t).replace(/!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(https?:\/\/[^\s<]*[^\s<.,;:!?)»])/g,
+  (m, alt, src, t, u, bare) => bare ? link(bare, bare) : u ? link(t, u) : img(alt, src, api)).replace(/`([^`]+)`/g, '<code>$1</code>');
+// через DOM, как img: в тексте страницы нет ссылки, которую сервер принял бы за относительную и переписал
+const link = (t, u) => {
+  const a = document.createElement('a');
+  a.setAttribute('href', u.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&amp;/g, '&'));
+  a.innerHTML = t;
+  return a.outerHTML;
+};
+const when = ts => new Date(ts).toLocaleString(lang, {dateStyle: 'short', timeStyle: 'short'});
+function ago(ts) {
+  const rtf = new Intl.RelativeTimeFormat(lang, {numeric: 'auto'}), s = (Date.now() - ts) / 1000;
+  const units = [['second', 1], ['minute', 60], ['hour', 3600], ['day', 86400], ['week', 604800], ['month', 2629800], ['year', 31557600]];
+  const [unit, size] = units.findLast(([, size]) => Math.abs(s) >= size) || units[0];
+  return rtf.format(-Math.round(s / size), unit);
+}
+const timeEl = ts => `<time data-ts="${ts}" title="${when(ts)}">${ago(ts)}</time>`;
+function refreshTimes() {
+  for (const t of document.querySelectorAll('.note time[data-ts]')) { t.textContent = ago(+t.dataset.ts); t.title = when(+t.dataset.ts); }
+}
+setInterval(refreshTimes, 60000);
+function renderThread(box) {
+  const id = box.dataset.id, st = noteState(id), list = threads[id], pending = pendingOf(id, list);
+  const msgs = messages(id).filter(m => !m.pending);
+  box.querySelector('.thread').innerHTML = msgs.map((m, i) => {
+    if (m.who === 'user')
+      return `<div class="msg msg-user"><div class="msg-head"><span>${tr('вы', 'you')} · ${timeEl(m.ts)}${m.taken ? `<span class="taken">${!API ? tr('в работе', 'in progress') : '✓✓ ' + (m.working ? tr('в работе', 'in progress') : tr('прочитано', 'read'))}</span>` + (noSession(id) ? ` <span class="nosession">${tr('сессии нет', 'no session')}</span>` : '') : m.sent ? `<span class="sent">${m.delivered ? '✓✓ ' + tr('доставлено', 'delivered') : '✓ ' + tr('отправлено', 'sent')}</span>` + (noSession(id) ? ` <span class="nosession">${tr('сессии нет', 'no session')}</span>` : !m.delivered && owners[siteOf(id)[0]]?.typing ? ` <span class="nosession">${tr('ждёт: в панели набирают текст', 'waits: someone is typing in the pane')}</span>` : '') : ''}</span></div><div class="msg-text">${esc(m.text)}</div></div>`;
+    const lastOne = i === msgs.length - 1 && !pending;
+    const btn = lastOne ? `<button type="button" title="${tr('сделать непрочитанным', 'mark unread')}" aria-label="${tr('сделать непрочитанным', 'mark unread')}">↺</button>` : '';
+    const mark = lastOne ? `<span class="mark ns-${st}">${STATES[st][0]}</span>` : '';
+    return `<div class="msg msg-claude" data-state="${lastOne ? st : ''}"><div class="msg-head"><span>${mark}Claude · ${timeEl(m.ts)}${btn}</span></div>` +
+      `<div class="msg-text">${fmt(tr(m.text, m.textEn ?? m.text), siteOf(id)[0])}</div></div>`;
+  }).join('');
+}
+function setRead(id, on) {
+  read = load(READ_KEY);
+  if (on) read[id] = lastReplyTs(id); else delete read[id];
+  save(READ_KEY, read);
+  if (API) { dirty = loadDirty(); dirty.read[id] = 1; save(DIRTY_KEY, dirty); scheduleSync(); }
+  notesLang();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.msg-head button');
+  if (!b) return;
+  const box = b.closest('.note');
+  box.dataset.held = 1;  // stays unread until it leaves the viewport, or it would be marked read again at once
+  setRead(box.dataset.id, false);
+});
+// A reply counts as read once it has stayed at least half visible for a second.
+const seen = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    const box = e.target.closest('.note');
+    clearTimeout(e.target.readTimer);
+    if (!e.isIntersecting) { if (box) delete box.dataset.held; continue; }
+    if (!box?.dataset.held) e.target.readTimer = setTimeout(() => e.target.isConnected && setRead(box.dataset.id, true), 1000);
+  }
+}, {threshold: 0.5});
+
+// "#3" alone is ambiguous across mods, so it is prefixed with its card or table row.
+function noteId(entry) {
+  let id = entry.querySelector(':scope > .eid')?.textContent.trim()
+        || entry.closest('details')?.querySelector('summary > b')?.textContent.trim();
+  if (!id) return null;
+  if (id.startsWith('#')) {
+    const card = entry.closest('.mod'), row = entry.closest('tr');
+    const ctx = card ? (card.dataset.noteCtx || card.querySelector('h3').textContent) : row ? row.cells[0].textContent : '';
+    id = ctx.trim() + ' ' + id;
+  }
+  const site = entry.closest('[data-dialog-api]')?.dataset.dialogApi;
+  return site && site !== API ? site + ' ' + id : id;
+}
+
+// Floating bar: unread replies counter (jumps to the first one) and, in server mode, Send.
+const floatBar = document.createElement('div'); floatBar.id = 'notes-float';
+const unreadBtn = document.createElement('button'); unreadBtn.id = 'notes-unread'; unreadBtn.type = 'button';
+floatBar.append(unreadBtn); document.body.append(floatBar);
+const unreadBoxes = () => [...document.querySelectorAll('.note')].filter(b => noteState(b.dataset.id) === 'unread');
+unreadBtn.addEventListener('click', () => {
+  const box = unreadBoxes()[0];
+  if (!box) return;
+  for (let d = box.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+  (box.querySelector('.msg-claude[data-state="unread"]') || box).scrollIntoView({behavior: 'smooth', block: 'center'});
+});
+document.addEventListener('keydown', e => {
+  if (e.altKey && e.key === 'ArrowDown' && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); unreadBtn.click(); }
+  if (e.altKey && e.key === 'ArrowUp' && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); for (const d of document.querySelectorAll('details')) d.open = false; }
+  // Ctrl+Enter in a note box sends at once
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.closest('.note') && sendBtn && !sendBtn.disabled) { e.preventDefault(); sendBtn.click(); }
+});
+function updateUnread() {
+  const n = new Set(unreadBoxes().map(b => b.dataset.id)).size;
+  unreadBtn.hidden = !n;
+  unreadBtn.textContent = '↩ ' + n;
+  unreadBtn.title = tr(`непрочитанных ответов: ${n} — к первому (Alt+↓)`, `unread replies: ${n}, jump to the first (Alt+↓)`);
+}
+const threadIds = () => [...new Set([...Object.keys(threads), ...Object.keys(REPLIES), ...Object.keys(TAKEN)])].filter(id => messages(id).length);
+function markDetails() {
+  for (const d of document.querySelectorAll('details')) {
+    const sts = [...d.querySelectorAll('.note')].map(b => noteState(b.dataset.id));
+    const st = Object.keys(STATES).find(k => sts.includes(k));
+    if (st) d.dataset.note = st; else delete d.dataset.note;
+  }
+  const count = Object.fromEntries(Object.keys(STATES).map(k => [k, 0])), ids = threadIds();
+  for (const id of ids) count[noteState(id)]++;
+  document.getElementById('notes-legend').innerHTML = Object.entries(STATES).filter(([k]) => API || k !== 'sent').map(([k, [icon, ru, en]]) =>
+    `<span><span class="ns-${k}">${icon}</span> ${tr(ru, en)}: <b>${count[k]}</b></span>`).join('');
+  document.getElementById('notes-copy').textContent =
+    ids.length ? tr(`диалоги: ${ids.length} — скопировать`, `threads: ${ids.length} — copy`) : tr('заметок нет', 'no notes');
+  updateSend();
+  updateUnread();
+}
+
+function notesLang() {
+  for (const box of document.querySelectorAll('.note')) {
+    const id = box.dataset.id, ta = box.querySelector('textarea'), sm = box.querySelector('small'), p = pendingOf(id, threads[id]);
+    ta.placeholder = threads[id]?.length || REPLIES[id] || TAKEN[id]?.length ? tr('Ответить…', 'Reply…') : tr('Заметка к ' + siteOf(id)[1] + '…', 'Note on ' + siteOf(id)[1] + '…');
+    sm.innerHTML = p ? tr('вы', 'you') + ' · ' + timeEl(p.ts) : '';
+    if (syncFailing && dirty.msg[id]) sm.innerHTML += ` · <span class="unsynced">${tr('не сохранено на сервере', 'not saved on the server')}</span>`;
+    if (p && noSession(id)) sm.innerHTML += ` · <span class="nosession">${tr('сессии нет: дождётся её подключения', 'no session: waits for one to connect')}</span>`;
+    box.classList.toggle('has', !!p);
+    renderThread(box);
+  }
+  seen.disconnect();
+  for (const m of document.querySelectorAll('.msg-claude[data-state="unread"]')) seen.observe(m);
+  markDetails();
+}
+
+// on load and for the items the in-place refresh inserts
+function addNotes(root) {
+  for (const entry of root.querySelectorAll('.entry')) {
+    const id = noteId(entry);
+    if (!id || entry.querySelector(':scope > .note')) continue;
+    const box = document.createElement('div'); box.className = 'note'; box.dataset.id = id;
+    const thread = document.createElement('div'); thread.className = 'thread';
+    const ta = document.createElement('textarea'); ta.dataset.id = id; ta.rows = 2;
+    ta.id = 'note-' + id.replace(/[^\w-]+/g, '_') + '-' + document.querySelectorAll('.note').length;
+    const p0 = pendingOf(id, threads[id]); ta.value = p0 ? ownText(id, p0) : '';
+    ta.addEventListener('input', () => {
+      threads = load(THREAD_KEY);
+      const list = threads[id] ||= [], p = pendingOf(id, list);
+      if (ta.value.trim()) { if (p) Object.assign(p, {text: ta.value, ts: Date.now()}); else list.push({text: ta.value, ts: Date.now()}); }
+      else if (p) list.pop();
+      if (!list.length) delete threads[id];
+      save(THREAD_KEY, threads);
+      if (API) { dirty = loadDirty(); dirty.msg[id] = 1; save(DIRTY_KEY, dirty); scheduleSync(); }
+      // the same bug can show in several sections: keep their boxes in sync
+      for (const other of document.querySelectorAll('.note textarea'))
+        if (other !== ta && other.dataset.id === id) other.value = ta.value;
+      notesLang();
+    });
+    box.append(thread, ta, document.createElement('small'));
+    entry.append(box);
+  }
+}
+addNotes(document);
+
+document.getElementById('notes-copy').addEventListener('click', () => {
+  threads = load(THREAD_KEY);
+  const md = threadIds().map(id => `## ${id}\n\n` + messages(id).map(m =>
+    `**${m.who === 'user' ? 'user' : 'Claude'}** ${when(m.ts)} (ts ${m.ts}): ${(m.who === 'user' ? m.text : tr(m.text, m.textEn ?? m.text)).trim()}\n`).join('\n')).join('\n');
+  if (!md) return;
+  const fallback = () => {
+    let out = document.getElementById('notes-out');
+    if (!out) {
+      out = document.createElement('textarea'); out.id = 'notes-out'; out.readOnly = true;
+      document.querySelector('.wrap > header').append(out);
+    }
+    out.value = md; out.select();
+  };
+  navigator.clipboard?.writeText(md).then(() => {
+    const b = document.getElementById('notes-copy'); b.textContent = tr('скопировано', 'copied');
+    setTimeout(markDetails, 1500);
+  }, fallback) ?? fallback();
+});
+
+// Another tab (or a restore of a backup) may change the storage after this page has loaded.
+function syncBoxes(all) {
+  for (const ta of document.querySelectorAll('.note textarea'))
+    if (all || ta !== document.activeElement) { const p = pendingOf(ta.dataset.id, threads[ta.dataset.id]); ta.value = p ? ownText(ta.dataset.id, p) : ''; }
+}
+addEventListener('storage', e => {
+  if (e.key !== null && e.key !== THREAD_KEY && e.key !== READ_KEY && e.key !== DIRTY_KEY) return;
+  threads = load(THREAD_KEY); read = load(READ_KEY); dirty = loadDirty();
+  syncBoxes();
+  notesLang();
+});
+
+// Server mode: localStorage takes every edit first, the server gets them in the background and on Send.
+let syncFailing = false, sendFailed = false, syncTimer, backoff = 0, queue = Promise.resolve(), shown = '';
+const sendBtn = API && document.createElement('button');
+// Each site's owner session (GET owner): with none, sent messages wait for one to connect; while someone types in its
+// pane (typing), the server holds them back; working: its agent is busy, «в работе» at the last seen message.
+const owners = {};
+let ownersShown = '';
+const noSession = id => { const o = owners[siteOf(id)[0]]; return o !== undefined && !o?.alive; };
+const watchOwners = () => Promise.all(SITES.map(a => call('owner', null, a).then(o => { owners[a] = o; }))).then(() => {
+  const sig = JSON.stringify(SITES.map(a => [!!owners[a]?.alive, !!owners[a]?.typing, !!owners[a]?.working]));
+  if (sig !== ownersShown) { ownersShown = sig; notesLang(); }
+}).catch(() => {});
+const pendingBody = id => { const p = pendingOf(id, threads[id]); return p ? {text: p.text, ts: p.ts} : null; };
+function updateSend() {
+  if (!sendBtn || sendBtn.dataset.done) return;
+  const ids = Object.keys(threads).filter(id => pendingOf(id, threads[id])), n = ids.length, lone = ids.some(noSession);
+  sendBtn.disabled = !n;
+  sendBtn.classList.toggle('failed', sendFailed);
+  sendBtn.textContent = sendFailed ? tr(`Не отправлено (${n}) — ещё раз`, `Not sent (${n}): retry`) : tr(`Отправить (${n})`, `Send (${n})`)
+    + (lone ? tr(' — сессии нет', ', no session') : '');
+  sendBtn.title = lone ? tr('Сессия не подключена: сообщения дождутся её', 'No session connected: messages wait for one') : '';
+}
+// The server's state, except what it has not confirmed yet.
+function merge(st) {
+  setFixed(st.replies, st.taken);
+  const out = {};
+  for (const id of new Set([...Object.keys(threads), ...Object.keys(st.thread)])) {
+    let list = st.thread[id] || [];
+    if (dirty.msg[id]) {
+      const sp = pendingOf(id, list), lp = pendingOf(id, threads[id]);
+      list = list.filter(m => m !== sp);
+      if (lp && !list.some(m => m.ts === lp.ts)) list.push(lp);
+    }
+    if (list.length) out[id] = list;
+  }
+  const r = {...st.read};
+  for (const id of Object.keys(dirty.read)) if (id in read) r[id] = read[id]; else delete r[id];
+  threads = out; read = r;
+  save(THREAD_KEY, threads); save(READ_KEY, read);
+  const sig = JSON.stringify([threads, read, REPLIES, TAKEN]);
+  if (sig !== shown) { shown = sig; syncBoxes(); notesLang(); }
+}
+// Requests go one by one, so an older state never lands after a newer one.
+function enqueue(fn) {
+  const p = queue.then(fn);
+  queue = p.catch(() => {});
+  return p;
+}
+async function call(path, body, api = API) {
+  const r = await fetch(api + '/' + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {cache: 'no-store'});
+  if (!r.ok) throw new Error(path + ': ' + r.status);
+  return r.json();
+}
+// The sites' states as one, other sites' ids prefixed.
+const states = {};
+function combined() {
+  const out = {thread: {}, replies: {}, taken: {}, read: {}};
+  for (const [a, s] of Object.entries(states)) for (const k in out)
+    for (const [id, v] of Object.entries(s[k] || {})) out[k][a === API ? id : a + ' ' + id] = v;
+  return out;
+}
+const refresh = () => enqueue(() => Promise.all(SITES.map(a => call('state', null, a).then(st => { states[a] = st; }))).then(() => merge(combined())));
+function sync(send = false) {
+  return enqueue(async () => {
+    const body = {messages: {}, read: {}, send};
+    for (const id of Object.keys(dirty.msg)) body.messages[id] = pendingBody(id);
+    if (send) for (const id of Object.keys(threads)) if (pendingOf(id, threads[id])) body.messages[id] = pendingBody(id);
+    for (const id of Object.keys(dirty.read)) body.read[id] = read[id] ?? null;
+    const bodies = {[API]: {messages: {}, read: {}, send}};
+    for (const k of ['messages', 'read']) for (const [id, v] of Object.entries(body[k])) {
+      const [a, own] = siteOf(id);
+      (bodies[a] ||= {messages: {}, read: {}, send})[k][own] = v;
+    }
+    let st;
+    try {
+      await Promise.all(Object.entries(bodies).map(([a, b]) => call('sync', b, a).then(s => { states[a] = s; })));
+      st = combined();
+    } catch (e) {
+      syncFailing = true; backoff = Math.min(2 * backoff || 2000, 60000);
+      clearTimeout(syncTimer); syncTimer = setTimeout(() => sync().catch(() => {}), backoff);
+      notesLang();
+      throw e;
+    }
+    dirty = loadDirty();
+    for (const [id, m] of Object.entries(body.messages)) if (JSON.stringify(pendingBody(id)) === JSON.stringify(m)) delete dirty.msg[id];
+    for (const [id, ts] of Object.entries(body.read)) if ((read[id] ?? null) === ts) delete dirty.read[id];
+    save(DIRTY_KEY, dirty);
+    const wasFailing = syncFailing;
+    syncFailing = false; backoff = 0;
+    if (send) sendFailed = false;
+    merge(st);
+    if (wasFailing) notesLang();
+  });
+}
+function scheduleSync() {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => sync().catch(() => {}), syncFailing ? backoff : 800);
+}
+if (API) {
+  sendBtn.id = 'notes-send'; sendBtn.type = 'button';
+  sendBtn.addEventListener('click', async () => {
+    clearTimeout(syncTimer);
+    sendBtn.disabled = true;
+    try {
+      await sync(true);
+      syncBoxes(true);
+      sendBtn.dataset.done = 1; sendBtn.textContent = tr('отправлено', 'sent');
+      setTimeout(() => { delete sendBtn.dataset.done; updateSend(); }, 2000);
+    } catch (e) { sendFailed = true; updateSend(); }
+  });
+  floatBar.append(sendBtn);
+  (async () => {
+    // a page opened from the same origin before the server kept its dialog in the plain keys
+    if (!load(NS + 'bbreport-imported').at) {
+      const thread = load('bbreport-thread'), old = load('bbreport-read');
+      for (const [id, n] of Object.entries(load('bbreport-notes'))) if (!thread[id] && n?.text?.trim()) thread[id] = [{text: n.text, ts: n.ts}];
+      try {
+        if (Object.keys(thread).length || Object.keys(old).length) await enqueue(() => call('import', {thread, read: old}));
+        save(NS + 'bbreport-imported', {at: Date.now()});
+      } catch (e) {}
+    }
+    sync().catch(() => {});
+    if (SITES.length > 1) refresh().catch(() => {});
+    watchOwners();
+    setInterval(watchOwners, 5000);
+    setInterval(() => {
+      if (syncFailing) return;
+      (Object.keys(dirty.msg).length || Object.keys(dirty.read).length ? sync() : refresh()).catch(() => {});
+    }, 5000);
+  })();
+}
+
+const setLangBase = setLang;
+setLang = next => { setLangBase(next); notesLang(); };
+notesLang();
+
+// Alt+↑ collapses all, as the header's «свернуть все»
+document.addEventListener('keydown', e => {
+  if (e.altKey && e.key === 'ArrowUp' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    e.preventDefault();
+    for (const d of document.querySelectorAll('details[open]')) d.open = false;
+  }
+});
+</script>
+</body>
+</html>

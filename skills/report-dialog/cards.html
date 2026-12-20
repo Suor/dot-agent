@@ -1,0 +1,173 @@
+<style>
+/* A status is one st-* rule: its chip look, its place among statuses (--sort: items sorted by status and bar segments
+   follow it), and its bar segment's --bar / --bar-edge (fill and outline, the chip's text colour by default); an st-*
+   class with no rule still counts, in its chip's colour, last. --fold: 0 keeps its items in view (action required), the rest
+   are hidden behind one line. */
+.st-fixed { --sort: 4; background: var(--ok-soft); color: var(--ok); }
+.st-unrel { --sort: 3; --fold: 0; border: 1px dashed var(--ok); --bar: repeating-linear-gradient(135deg, var(--ok) 0 3px, var(--ok-soft) 3px 6px); }
+.st-coded { --sort: 2; --fold: 0; background: none; color: var(--ok); border: 1px dotted var(--ok); --bar: var(--ok-soft); --bar-edge: var(--ok); }
+.st-prog { --sort: 1; --fold: 0; background: rgba(56, 139, 253, .15); color: #3b8bfd; }
+.st-open { --sort: 0; --fold: 0; background: var(--bad-soft); color: var(--bad); }
+.st-inv { --sort: 5; background: var(--warn-soft); color: var(--warn); }
+.st-norepro { --sort: 5; background: var(--warn-soft); color: var(--warn); border: 1px dashed var(--warn); }
+.st-watch { --sort: 6; background: var(--gold-soft); color: var(--gold); --bar: var(--gold-soft); --bar-edge: var(--gold); }
+.st-nab { --sort: 7; background: var(--na-soft); color: var(--muted); border: 1px solid var(--rule); --bar: var(--na); }
+.bar { display: flex; height: 10px; border-radius: 2px; overflow: hidden; background: var(--na-soft); min-width: 120px; color: var(--na); }
+.bar i { display: block; border: 0; padding: 0; background: var(--bar, currentColor); box-shadow: inset 0 0 0 1px var(--bar-edge, transparent); }
+.bar i + i { border-left: 2px solid var(--panel); }
+.mod .head { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+.move { display: flex; gap: 4px; }
+.move button { border: 1px solid var(--rule); background: none; color: var(--muted); border-radius: 4px; cursor: pointer; font-size: .8rem; line-height: 1.4; padding: 0 6px; }
+.move button:hover { color: var(--gold); border-color: var(--gold); }
+/* an open item stays, so a jump to it (an unread reply, a #id link) shows it */
+.mod.folded ul.bugs > li[data-fold]:not(:has(details[open])) { display: none; }
+.bugs > li.fold-row { display: block; }
+.fold-row button { text-align: left; border: 0; background: none; color: var(--muted); font-size: .82rem; cursor: pointer; padding: 0; }
+.fold-row button:hover { color: var(--gold); }
+.mod .meta { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+</style>
+<script>
+// A card's line and bar are counted from its items' st-* chips on every change of the cards, so they follow
+// live status updates and the language; a segment carries its chip's classes to get the chip's colours.
+{
+  const st = c => [...c.classList].filter(x => x.startsWith('st-'));
+  const render = () => {
+    for (const card of document.querySelectorAll('.modgrid > .mod')) {
+      const meta = card.querySelector('.meta'), bar = card.querySelector('.bar');
+      if (!meta || !bar) continue;
+      const chips = [...card.querySelectorAll('ul.bugs > li > details > summary .chip')].filter(c => st(c).length);
+      const groups = new Map();
+      for (const c of chips) {
+        const g = groups.get(c.textContent) || {cls: [...c.classList].filter(x => x !== 'chip').join(' '), n: 0, rank: parseFloat(getComputedStyle(c).getPropertyValue('--sort'))};
+        g.n++;
+        groups.set(c.textContent, g);
+      }
+      const rank = g => isNaN(g.rank) ? 99 : g.rank;
+      const order = [...groups].sort(([, a], [, b]) => rank(a) - rank(b));
+      const line = order.map(([text, g]) => `${text} ${g.n}`).join(' · ');
+      const segs = order.map(([, g]) => `<i class="${g.cls}" style="width:${100 * g.n / chips.length}%"></i>`).join('');
+      // unchanged cards are left alone, so this observer's own writes settle
+      if (meta.textContent !== line) meta.textContent = line;
+      if (bar.innerHTML !== segs) { bar.innerHTML = segs; bar.title = line; }
+    }
+  };
+  // A card's items as the page gave them, sorted by number, by number reversed or by status: live ones (--sort under 2)
+  // first, then by --prio of any chip setting it, then by --sort of the status chip; a viewer's choice per card, kept; the card's data-sort is the default.
+  // A data-status="float" card's status order only lifts the open items (--sort 0), the rest keep the reversed numbers.
+  const MODES = [['orig', 'как есть', 'as is'], ['num', '№ ↑', '№ ↑'], ['rev', '№ ↓', '№ ↓'], ['status', 'статус', 'status']];
+  let modes = {};
+  try { modes = JSON.parse(localStorage.getItem('cards-sort')) || {}; } catch (e) {}
+  const key = card => card.querySelector('h3')?.textContent || '';
+  const modeOf = card => modes[key(card)] || card.dataset.sort || 'status';
+  const num = li => li.querySelector('summary > b')?.textContent || li.id;
+  const status = li => {
+    const c = [...li.querySelectorAll('summary .chip')].find(c => st(c).length);
+    const v = c ? parseFloat(getComputedStyle(c).getPropertyValue('--sort')) : NaN;
+    return isNaN(v) ? 99 : v;
+  };
+  const prio = li => {
+    const v = Math.min(...[...li.querySelectorAll('summary .chip')].map(c => parseFloat(getComputedStyle(c).getPropertyValue('--prio'))).filter(v => !isNaN(v)));
+    return isFinite(v) ? v : 99;
+  };
+  const byNum = (a, b) => num(a).localeCompare(num(b), undefined, {numeric: true});
+  const sort = () => {
+    for (const card of document.querySelectorAll('.modgrid > .mod')) {
+      const mode = modeOf(card), ul = card.querySelector('ul.bugs');
+      if (!ul) continue;
+      const lis = [...ul.querySelectorAll(':scope > li:not(.fold-row)')];
+      lis.forEach((li, i) => { li.dataset.ord ??= i; });
+      const float = card.dataset.status === 'float';
+      const cmp = mode === 'orig' ? (a, b) => a.dataset.ord - b.dataset.ord : mode === 'rev' ? (a, b) => byNum(b, a)
+        : mode === 'status' && float ? (a, b) => (status(a) > 0) - (status(b) > 0) || byNum(b, a)
+        : mode === 'status' ? (a, b) => (status(a) >= 2) - (status(b) >= 2) || prio(a) - prio(b) || status(a) - status(b)
+          || byNum(a, b) : byNum;
+      const sorted = [...lis].sort(cmp);
+      // moved only when out of order, so this observer's own moves settle; a moved node loses focus, so it comes back
+      if (sorted.some((li, i) => li !== lis[i])) {
+        const a = document.activeElement, sel = a?.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null;
+        ul.append(...sorted);
+        if (a && a !== document.activeElement && a.isConnected) { a.focus({preventScroll: true}); if (sel) a.setSelectionRange(...sel); }
+      }
+    }
+  };
+  // Items not of a --fold: 0 status are hidden behind a row placed before the first of them, its click shows them;
+  // kept per viewer and card.
+  let folds = {};
+  try { folds = JSON.parse(localStorage.getItem('cards-fold')) || {}; } catch (e) {}
+  const fold = () => {
+    for (const card of document.querySelectorAll('.modgrid > .mod')) {
+      const ul = card.querySelector('ul.bugs');
+      if (!ul) continue;
+      const counts = new Map();
+      for (const li of ul.querySelectorAll(':scope > li:not(.fold-row)')) {
+        const c = [...li.querySelectorAll(':scope > details > summary .chip')].find(c => st(c).length);
+        const on = !!c && getComputedStyle(c).getPropertyValue('--fold').trim() !== '0';
+        if (on) counts.set(c.textContent, (counts.get(c.textContent) || 0) + 1);
+        if (on !== li.hasAttribute('data-fold')) li.toggleAttribute('data-fold', on);
+      }
+      let row = ul.querySelector(':scope > .fold-row');
+      if (!counts.size) { row?.remove(); continue; }
+      if (!row) {
+        row = document.createElement('li');
+        row.className = 'fold-row';
+        row.append(document.createElement('button'));
+        row.firstChild.addEventListener('click', () => {
+          if (card.classList.contains('folded')) folds[key(card)] = false; else delete folds[key(card)];
+          try { localStorage.setItem('cards-fold', JSON.stringify(folds)); } catch (e) {}
+          fold();
+        });
+      }
+      const first = ul.querySelector(':scope > li[data-fold]');
+      if (row.nextElementSibling !== first) ul.insertBefore(row, first);
+      const b = row.firstChild;
+      const folded = folds[key(card)] !== false;
+      if (folded !== card.classList.contains('folded')) card.classList.toggle('folded', folded);
+      const line = [...counts].map(([t, n]) => `${t} ${n}`).join(' · ') + (folded ? ' ▸' : ' ▾');
+      if (b.textContent !== line) b.textContent = line;
+    }
+  };
+  const label = (b, card) => {
+    const m = MODES.find(m => m[0] === modeOf(card)) || MODES[3], en = document.documentElement.lang === 'en';
+    b.textContent = en ? m[2] : m[1];
+    b.title = en ? 'Sort: by number, reversed, by status' : 'Порядок: по номеру, обратный, по статусу';
+  };
+  const buttons = () => {
+    for (const card of document.querySelectorAll('.modgrid > .mod')) {
+      let move = card.querySelector('.head .move');
+      const h3 = card.querySelector('header > h3');
+      if ((card.querySelectorAll('ul.bugs > li:not(.fold-row)').length) < 2 || !move && !h3) continue;
+      if (!move) {
+        // a card without ↑↓ gets their header for this button
+        const head = document.createElement('div');
+        head.className = 'head';
+        move = document.createElement('span');
+        move.className = 'move';
+        h3.replaceWith(head);
+        head.append(h3, move);
+      }
+      const b = document.createElement('button');
+      b.className = 'sort';
+      b.addEventListener('click', e => {
+        // not a move: the .move buttons' handler takes any button in there
+        e.stopPropagation();
+        modes[key(card)] = MODES[(MODES.findIndex(m => m[0] === modeOf(card)) + 1) % MODES.length][0];
+        try { localStorage.setItem('cards-sort', JSON.stringify(modes)); } catch (e) {}
+        label(b, card);
+        sort();
+      });
+      label(b, card);
+      move.prepend(b);
+    }
+    const relabel = () => { for (const b of document.querySelectorAll('.mod .move .sort')) label(b, b.closest('.mod')); };
+    new MutationObserver(relabel).observe(document.documentElement, {attributes: true, attributeFilter: ['lang']});
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    buttons();
+    sort();
+    render();
+    fold();
+    const seen = new MutationObserver(() => { sort(); render(); fold(); });
+    for (const g of document.querySelectorAll('.modgrid')) seen.observe(g, {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class']});
+  });
+}
+</script>
