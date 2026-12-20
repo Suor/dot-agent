@@ -46,7 +46,7 @@ Repeat steps 2-5 until the task is fully implemented or the issue is fixed.
 # Tests
 
 - **Never use `!=`, `in`, `not in`  in test assertions** nor their unittest's `self.assert*()` counterparts — always compare full values or the specific parts that matter. Use `== expected_value` instead of `!= []` or `x in result`. If comparing big chunks of text, suggest wrapping both sides with `textwrap.dedent()` and/or custom `_clean()` function - to strip out meaningless whitespace, comments and whatnot.
-
+- Sleep in tests to wait a bit or wait enough is a no-no. Wait for event or state.
 
 # Code Comments
 
