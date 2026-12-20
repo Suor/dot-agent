@@ -41,7 +41,7 @@ Repeat steps 2-5 until the task is fully implemented or the issue is fixed.
 - When presenting a list number its items.
 - When refering to a Jira ticket, some PR, a comment and such always make those proper links
 - When presenting file:line make sure the file path is distinctive enough, i.e. helpers.py:123 will probably won't do, it should be <some-backend>/<package>/helpers.py:123 
-
+- Reports and pages: write a local `report.html` (full standalone HTML), never publish Artifacts.
 
 # Tests
 
